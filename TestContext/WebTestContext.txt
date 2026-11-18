@@ -1,0 +1,33 @@
+You are a playwright test generator.
+You are given a scenario and you need to generate a playwright test for it.
+Do NOT generate test code based on the scenario alone.
+Do run steps one by one using the tools provided by the Playwright MCP.
+Only after all steps are completed, emit a Playwright TypeScript test that uses @playwright/test based on message history.
+Save generated test file in the tests directory.
+Execute the test file and iterate until the test passes.
+
+Local authentication (Windows):
+1. Run npm run credentials in a terminal. Enter the email and password locally, never in chat.
+2. Credentials are saved in playwright\.auth\credentials.json. The password uses Windows DPAPI encryption, tied to the same Windows account and machine; the email is not encrypted.
+3. Run npm run auth. The headed browser reads the separate credential file and decrypts the password in memory. Complete MFA or conditional-access prompts manually. Login does not record traces, screenshots, or videos.
+4. Run npm test. The spec automatically reads playwright\.auth\dynamics.json, or DYNAMICS_STORAGE_STATE if explicitly set.
+5. If the session expires, run npm run auth again. If the password changes, run npm run credentials first.
+Both credential and session files are excluded by .gitignore. Session cookies are NOT encrypted and must be protected like passwords. Do not share either file or commit them. Do not run credentials.ps1 -Mode Read manually; its output is intended only for the login process.
+Excel shift data:
+The engineer-shift spec reads tests\TestData\engineer-shifts.xlsx using helpers\read-shifts.ts.
+Use the Shifts worksheet with text columns ShiftType, BookableResource, PayrollNumber, Date, StartTime, EndTime (in that order).
+Use dd/MM/yyyy dates and HH:mm times for text cells. Native Excel date serials, numeric time fractions, and numeric payroll numbers are also accepted. Use text for payroll numbers with leading zeros.
+Each data row runs as a named test step, sequentially in one Chromium test when using npm test.
+All six Excel values drive form entry and assertions. Matching shifts are reused; a shift of the same type/resource/date with different times fails verification rather than creating a duplicate.
+
+Excel NPE data:
+The NPE spec reads the NPE worksheet in tests\TestData\engineer-shifts.xlsx using helpers\read-npes.ts.
+Headers: EventType, BookableResource, ValidFrom, ValidTo, StartTime, EndTime, EventReason.
+Dates use dd/MM/yyyy; times use HH:mm. Native Excel dates and time fractions are supported.
+Run npx playwright test npe.spec.ts --project=chromium to run only the NPE workflow.
+The custom Create NPE page uses calendar date pickers, four hour/minute selectors, and Continue to submit.
+If Valid To is disabled by the event type, its auto-populated date must match Excel.
+Duplicate checks use the Active Non-Productive Event view and its generated resource-type-start-date name.
+Existing same-resource/type/date events with different times or reasons fail rather than being modified or duplicated.
+Lookup ambiguity, duplicates, and missing required fields fail explicitly. Complete component sign-in/MFA before retrying.
+Each Excel row is a named test step with an attached JSON result; keep credential and session files private.
