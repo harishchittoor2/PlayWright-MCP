@@ -2,12 +2,9 @@ import { expect, test } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { readShifts } from '../helpers/read-shifts';
-import { fileURLToPath } from 'node:url';
-
-const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 
 const storageState = process.env.DYNAMICS_STORAGE_STATE ||
-  path.resolve(currentDirectory, '..', 'playwright', '.auth', 'dynamics.json');
+  path.resolve(__dirname, '..', 'playwright', '.auth', 'dynamics.json');
 
 test.describe('Engineer shift', () => {
   if (!existsSync(storageState)) {
@@ -18,7 +15,7 @@ test.describe('Engineer shift', () => {
   test('ensures shifts from Excel exist', async ({ page }) => {
     page.setDefaultTimeout(30_000);
     const shifts = await readShifts(
-      path.resolve(currentDirectory, 'TestData', 'engineer-shifts.xlsx'),
+      path.resolve(__dirname, 'TestData', 'engineer-shifts.xlsx'),
     );
     test.setTimeout(180_000 * shifts.length);
 

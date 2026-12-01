@@ -1,0 +1,36 @@
+trigger: none
+pr: none
+
+pool:
+  name: Default
+  demands:
+    - Agent.OS -equals Windows_NT
+
+variables:
+  dynamicsStorageState: 'C:\Automation\PlayWright MCP\CI\auth\dynamics.json'
+
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '22.x'
+    displayName: Use Node.js 22
+
+  - powershell: |
+      if (-not (Test-Path -LiteralPath $env:DYNAMICS_STORAGE_STATE -PathType Leaf)) {
+        throw 'Dynamics storage state is missing or inaccessible to the agent account.'
+      }
+    env:
+      DYNAMICS_STORAGE_STATE: $(dynamicsStorageState)
+    displayName: Check Dynamics session
+
+  - script: npm ci
+    displayName: Install dependencies
+
+  - script: npx playwright install chromium
+    displayName: Install Chromium
+
+  - script: npx playwright test engineer-shift.spec.ts npe.spec.ts --project=chromium
+    env:
+      CI: 'true'
+      DYNAMICS_STORAGE_STATE: $(dynamicsStorageState)
+    displayName: Run Dynamics tests

@@ -1,11 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import path from 'node:path';
 import { readNpes, parseDate, type NpeData } from '../helpers/read-npes';
 
-const filePath = (url: URL) => decodeURIComponent(url.pathname).replace(/^\/([A-Za-z]:\/)/, '$1');
-const storageState = (globalThis as typeof globalThis & {
-  process?: { env?: Record<string, string | undefined> };
-}).process?.env?.DYNAMICS_STORAGE_STATE ||
-  filePath(new URL('../playwright/.auth/dynamics.json', import.meta.url));
+const storageState = process.env.DYNAMICS_STORAGE_STATE ||
+  path.resolve(__dirname, '..', 'playwright', '.auth', 'dynamics.json');
 const listUrl = 'https://fieldopsfit03.crm11.dynamics.com/main.aspx?' +
   'appid=8786cc33-065f-ea11-a811-000d3abaa548&pagetype=entitylist&etn=ukf_nonproductiveevents' +
   '&viewid=6430fed8-44ee-4ea5-8f77-60dbe293fd70&viewType=1039';
@@ -86,7 +84,7 @@ async function createEvent(page: Page, event: NpeData) {
 
 test('ensures NPEs from Excel exist without duplicates', async ({ page }, testInfo) => {
   page.setDefaultTimeout(60_000);
-  const events = await readNpes(filePath(new URL('./TestData/engineer-shifts.xlsx', import.meta.url)));
+  const events = await readNpes(path.resolve(__dirname, 'TestData', 'engineer-shifts.xlsx'));
   test.setTimeout(240_000 * events.length);
   for (const event of events) {
     await test.step(`Excel row ${event.rowNumber}: ${event.bookableResource}, ${event.eventType}, ` +
