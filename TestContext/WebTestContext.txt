@@ -31,3 +31,8 @@ Duplicate checks use the Active Non-Productive Event view and its generated reso
 Existing same-resource/type/date events with different times or reasons fail rather than being modified or duplicated.
 Lookup ambiguity, duplicates, and missing required fields fail explicitly. Complete component sign-in/MFA before retrying.
 Each Excel row is a named test step with an attached JSON result; keep credential and session files private.
+Excel Close Post data:
+The Close Post workflow reads the Close Post worksheet in tests\TestData\engineer-shifts.xlsx.
+Headers, in order: Customer Account, System Status, Scheduling Territory, Capacity Territory, Booking Status, Resource, Start Time, End Time, Did you work on the appliance?, Did you visually check / relight?, To Current Standards (Customer Advised)?, Is the appliance safe?.
+Use the worksheet values to identify the work order, set its territories and booking, and answer the listed appliance survey fields. Start Time and End Time are Excel time cells formatted as h:mm; use their displayed HH:mm values with the workflow's date, not the underlying Excel date.
+Process each data row as a separate close-post run, using its values rather than hard-coding the Excel-backed fields. Follow the scenario for required workflow fields not represented in this worksheet.

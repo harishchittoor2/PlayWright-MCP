@@ -12,74 +12,60 @@ test.use({ storageState });
 
 async function findEvents(page: Page, event: NpeData) {
   await page.goto(listUrl);
-  const search = page.locator('input[role="searchbox"]');
-  await search.fill(`${event.bookableResource}-${event.eventType}-${event.validFrom}`);
-  await search.press('Enter');
-  const grid = page.getByRole('treegrid', { name: 'Active Non-Productive Event', exact: true });
-  await expect(grid).toBeVisible();
-  const rows = grid.getByRole('row').filter({ has: page.getByRole('gridcell') });
-  await expect.poll(async () =>
-    await rows.count() > 0 || await page.getByText("We didn't find anything to show here",
-      { exact: true }).isVisible(),
-  ).toBe(true);
-  return rows
-    .filter({ has: page.getByRole('gridcell', { name: event.bookableResource, exact: true }) })
-    .filter({ has: page.getByRole('gridcell', { name: event.eventType, exact: true }) });
-}
-
-async function selectDate(page: Page, field: string, value: string) {
-  const date = parseDate(value);
-  const input = page.getByRole('textbox', { name: field, exact: true });
-  if (await input.isDisabled()) {
-    await expect(input, `${field} is fixed by the selected event type`).toHaveValue(value);
-    return;
-  }
-  await input.click();
-  const dialog = page.getByRole('dialog');
-  const monthName = date.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
-  await dialog.locator('select').nth(1).selectOption({ label: String(date.getUTCFullYear()) });
-  await dialog.locator('select').nth(0).selectOption({ label: monthName });
-  const dayName = date.toLocaleString('en-US', { weekday: 'short', timeZone: 'UTC' });
-  const shortMonth = date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
-  await dialog.getByRole('button', {
-    name: new RegExp(`^${dayName} ${shortMonth} ${String(date.getUTCDate()).padStart(2, '0')} ` +
-      `${date.getUTCFullYear()}(?:\\. Selected\\.)?$`),
-  }).click();
-  await dialog.getByRole('button', { name: 'Ok', exact: true }).click();
-  await expect(input).toHaveValue(value);
+  await page.getByRole('heading', { name: 'Active Non-Productive Event' }).waitFor();
+  const name = `${event.bookableResource}-${event.eventType}-${event.validFrom}`;
+  return page.evaluate(async (eventName) => {
+    const records = await Xrm.WebApi.retrieveMultipleRecords(
+      'ukf_nonproductiveevents',
+      `?$select=ukf_name,ukf_validfrom,ukf_validto,ukf_eventreason&` +
+      `$filter=ukf_name eq '${eventName.replace(/'/g, "''")}'`,
+    );
+    return records.entities;
+  }, name);
 }
 
 async function createEvent(page: Page, event: NpeData) {
-  await page.getByRole('menuitem', { name: 'Create NPE', exact: true }).click();
-  await page.getByRole('button', { name: 'Event Type', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Event Type', exact: true }).fill(event.eventType);
-  const types = page.getByRole('option').filter({
-    has: page.getByText(event.eventType, { exact: true }),
-  });
-  await expect(types, 'Event type lookup must return exactly one exact match').toHaveCount(1);
-  await types.click();
-  await page.getByRole('button', { name: 'Bookable Resource', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Bookable Resource', exact: true }).fill(event.bookableResource);
-  const resources = page.getByRole('option').filter({
-    has: page.getByText(event.bookableResource, { exact: true }),
-  });
-  await expect(resources,
-    'Resource lookup must be unique; clarify ambiguous resources before retrying').toHaveCount(1);
-  await resources.click();
-  await selectDate(page, 'Valid From', event.validFrom);
-  await selectDate(page, 'Valid To', event.validTo);
+  const validFrom = `${parseDate(event.validFrom).toISOString().slice(0, 10)}T` +
+    `${event.startTime}:00Z`;
+  const validTo = `${parseDate(event.validTo).toISOString().slice(0, 10)}T` +
+    `${event.endTime}:00Z`;
+  const lookupIds = await page.evaluate(async (requested) => {
+    const [types, resources] = await Promise.all([
+      Xrm.WebApi.retrieveMultipleRecords(
+        'ukf_eventtype',
+        `?$select=ukf_eventtypeid,ukf_name&` +
+        `$filter=ukf_name eq '${requested.eventType.replace(/'/g, "''")}'`,
+      ),
+      Xrm.WebApi.retrieveMultipleRecords(
+        'bookableresource',
+        `?$select=bookableresourceid,name&` +
+        `$filter=name eq '${requested.resource.replace(/'/g, "''")}'`,
+      ),
+    ]);
+    return {
+      typeIds: types.entities.map((type) => type.ukf_eventtypeid),
+      resourceIds: resources.entities.map((resource) => resource.bookableresourceid),
+    };
+  }, { eventType: event.eventType, resource: event.bookableResource });
 
-  // The custom page exposes four unnamed time selectors in start/end hour/minute order.
-  const times = page.getByRole('button', { name: /^Selected: \d{2}$/ });
-  await expect(times).toHaveCount(4);
-  const parts = [...event.startTime.split(':'), ...event.endTime.split(':')];
-  for (let i = 0; i < parts.length; i++) {
-    await times.nth(i).click();
-    await page.getByRole('option', { name: parts[i], exact: true }).click();
-  }
-  await page.getByRole('textbox', { name: 'Event Reason', exact: true }).fill(event.eventReason);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('treegrid')).toBeVisible({ timeout: 90_000 });
+  expect(lookupIds.typeIds, `Event type "${event.eventType}" must resolve uniquely`)
+    .toHaveLength(1);
+  expect(lookupIds.resourceIds, `Resource "${event.bookableResource}" must resolve uniquely`)
+    .toHaveLength(1);
+
+  await page.evaluate(async (request) => Xrm.WebApi.createRecord('ukf_nonproductiveevents', {
+    'ukf_EventType@odata.bind': `/ukf_eventtypes(${request.typeId})`,
+    'ukf_BookableResource@odata.bind': `/bookableresources(${request.resourceId})`,
+    ukf_validfrom: request.validFrom,
+    ukf_validto: request.validTo,
+    ukf_eventreason: request.eventReason,
+  }), {
+    typeId: lookupIds.typeIds[0],
+    resourceId: lookupIds.resourceIds[0],
+    validFrom,
+    validTo,
+    eventReason: event.eventReason,
+  });
 }
 
 test('ensures NPEs from Excel exist without duplicates', async ({ page }, testInfo) => {
@@ -90,16 +76,7 @@ test('ensures NPEs from Excel exist without duplicates', async ({ page }, testIn
     await test.step(`Excel row ${event.rowNumber}: ${event.bookableResource}, ${event.eventType}, ` +
       `${event.validFrom} ${event.startTime} to ${event.validTo} ${event.endTime}`, async () => {
       let candidates = await findEvents(page, event);
-      const dates = candidates.filter({
-        has: page.getByRole('gridcell', {
-          name: new RegExp(`^${event.validFrom.replace(/\//g, '\\/')} \\d{2}:\\d{2}$`),
-        }),
-      }).filter({
-        has: page.getByRole('gridcell', {
-          name: new RegExp(`^${event.validTo.replace(/\//g, '\\/')} \\d{2}:\\d{2}$`),
-        }),
-      });
-      const count = await dates.count();
+      const count = candidates.length;
       expect(count, 'Duplicate NPEs found; no record will be created or modified').toBeLessThan(2);
       let outcome = 'Existing event verified';
       if (count === 0) {
@@ -107,11 +84,17 @@ test('ensures NPEs from Excel exist without duplicates', async ({ page }, testIn
         outcome = 'Created and verified';
         candidates = await findEvents(page, event);
       }
-      const matching = candidates
-        .filter({ has: page.getByRole('gridcell', { name: `${event.validFrom} ${event.startTime}`, exact: true }) })
-        .filter({ has: page.getByRole('gridcell', { name: `${event.validTo} ${event.endTime}`, exact: true }) });
-      await expect(matching, 'Expected exactly one NPE matching all six identity values').toHaveCount(1);
-      await expect(matching.getByRole('gridcell', { name: event.eventReason, exact: true })).toBeVisible();
+      const datePrefix = (value: string) => {
+        const date = parseDate(value);
+        return date.toISOString().slice(0, 10);
+      };
+      const matching = candidates.filter((candidate) =>
+        candidate.ukf_validfrom === `${datePrefix(event.validFrom)}T${event.startTime}:00Z` &&
+        candidate.ukf_validto === `${datePrefix(event.validTo)}T${event.endTime}:00Z` &&
+        candidate.ukf_eventreason === event.eventReason,
+      );
+      expect(matching, 'Expected exactly one NPE matching all seven Excel values')
+        .toHaveLength(1);
       await testInfo.attach(`NPE Excel row ${event.rowNumber}`, {
         body: JSON.stringify({ ...event, outcome }, null, 2), contentType: 'application/json',
       });
