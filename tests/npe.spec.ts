@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
+import { npeLocators } from '../helpers/locators';
 import { readNpes, parseDate, type NpeData } from '../helpers/read-npes';
 
 const storageState = process.env.DYNAMICS_STORAGE_STATE ||
@@ -11,8 +12,6 @@ const listUrl = 'https://fieldopsfit03.crm11.dynamics.com/main.aspx?' +
 test.use({ storageState });
 
 async function findEvents(page: Page, event: NpeData) {
-  await page.goto(listUrl);
-  await page.getByRole('heading', { name: 'Active Non-Productive Event' }).waitFor();
   const name = `${event.bookableResource}-${event.eventType}-${event.validFrom}`;
   return page.evaluate(async (eventName) => {
     const records = await Xrm.WebApi.retrieveMultipleRecords(
@@ -72,6 +71,11 @@ test('ensures NPEs from Excel exist without duplicates', async ({ page }, testIn
   page.setDefaultTimeout(60_000);
   const events = await readNpes(path.resolve(__dirname, 'TestData', 'engineer-shifts.xlsx'));
   test.setTimeout(240_000 * events.length);
+  await page.goto(listUrl);
+  await expect(npeLocators(page).heading).toBeVisible({
+    timeout: 60_000,
+  });
+
   for (const event of events) {
     await test.step(`Excel row ${event.rowNumber}: ${event.bookableResource}, ${event.eventType}, ` +
       `${event.validFrom} ${event.startTime} to ${event.validTo} ${event.endTime}`, async () => {
@@ -82,6 +86,10 @@ test('ensures NPEs from Excel exist without duplicates', async ({ page }, testIn
       if (count === 0) {
         await createEvent(page, event);
         outcome = 'Created and verified';
+        await expect.poll(
+          () => findEvents(page, event),
+          { message: `Expected created NPE for ${event.bookableResource}`, timeout: 60_000 },
+        ).toHaveLength(1);
         candidates = await findEvents(page, event);
       }
       const datePrefix = (value: string) => {

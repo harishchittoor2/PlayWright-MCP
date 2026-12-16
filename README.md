@@ -1,5 +1,17 @@
 # Dynamics Playwright tests
 
+Run `npm run typecheck` to check the TypeScript tests and helpers without
+connecting to Dynamics.
+
+## Test reports
+
+Each test run creates a separate HTML report under `playwright-report`, with
+test case names, outcomes, and available attachments. Earlier reports are not
+overwritten. Open a report with `npx playwright show-report <report-folder>`.
+Set `PLAYWRIGHT_REPORTS_DIR` to change the reports directory. Reports can
+contain sensitive business data; restrict access and remove old reports
+according to your organization's policies.
+
 ## Azure DevOps pipeline
 
 The pipeline in `azure-pipelines.yml` runs the engineer shift and NPE tests
@@ -27,6 +39,8 @@ Before running:
    create Dynamics records. Avoid overlapping runs against the same data.
 
 The pipeline uses Chromium and runs one worker. Test failures fail the build.
-Playwright reports and traces are kept on the agent rather than published as
-pipeline artifacts; they can contain sensitive business data and should be
-protected and cleaned up according to your organization's policies.
+The HTML report is published as the `playwright-report` pipeline artifact,
+including on test failure. Download the artifact and open its report folder
+with `npx playwright show-report <report-folder>`. Earlier CI reports remain
+available subject to Azure DevOps run and artifact retention policies. Restrict
+artifact access because reports and traces can contain sensitive business data.

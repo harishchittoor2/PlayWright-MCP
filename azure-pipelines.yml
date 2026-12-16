@@ -33,4 +33,19 @@ steps:
     env:
       CI: 'true'
       DYNAMICS_STORAGE_STATE: $(dynamicsStorageState)
+      PLAYWRIGHT_REPORTS_DIR: $(Build.ArtifactStagingDirectory)\playwright-report
     displayName: Run Dynamics tests
+
+  - powershell: |
+      if (Test-Path -LiteralPath '$(Build.ArtifactStagingDirectory)\playwright-report' -PathType Container) {
+        Write-Host '##vso[task.setvariable variable=hasPlaywrightReport]true'
+      }
+    condition: succeededOrFailed()
+    displayName: Check for Playwright report
+
+  - task: PublishPipelineArtifact@1
+    condition: and(succeededOrFailed(), eq(variables['hasPlaywrightReport'], 'true'))
+    inputs:
+      targetPath: '$(Build.ArtifactStagingDirectory)\playwright-report'
+      artifact: playwright-report
+    displayName: Publish Playwright report

@@ -2,6 +2,8 @@ const { execFileSync } = require('node:child_process');
 const { mkdirSync } = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+require('tsx/cjs');
+const { loginLocators, npeLocators, npeComponentSelectors } = require('../helpers/locators.ts');
 
 const statePath = path.resolve(
   process.env.DYNAMICS_STORAGE_STATE || path.join(__dirname, '..', 'playwright', '.auth', 'dynamics.json'),
@@ -32,25 +34,26 @@ async function login() {
     authStage = 'opening Dynamics sign-in';
     const context = await browser.newContext();
     const page = await context.newPage();
+    const locators = loginLocators(page);
     page.setDefaultTimeout(60_000);
     await page.goto(dynamicsUrl);
     console.log('Dynamics sign-in page opened.');
-    await page.locator('input[type="email"]').fill(credentials.username);
-    await page.getByRole('button', { name: 'Next', exact: true }).click();
-    await page.locator('input[type="password"]').fill(credentials.password);
+    await locators.email.fill(credentials.username);
+    await locators.next.click();
+    await locators.password.fill(credentials.password);
     credentials.password = '';
-    await page.getByRole('button', { name: /^(sign in|log in)$/i }).click();
+    await locators.submit.click();
     authStage = 'completing Dynamics sign-in, MFA, or conditional access';
     console.log('Complete any MFA or conditional-access prompts in the browser (up to 5 minutes).');
 
-    const heading = page.getByRole('heading', { name: 'Active Engineer Shifts', exact: true });
-    const staySignedIn = page.getByRole('heading', { name: 'Stay signed in?', exact: true });
+    const heading = locators.heading;
+    const staySignedIn = locators.staySignedIn;
     const outcome = await Promise.race([
       heading.waitFor({ state: 'visible', timeout: 300_000 }).then(() => 'signed-in'),
       staySignedIn.waitFor({ state: 'visible', timeout: 300_000 }).then(() => 'stay-signed-in'),
     ]);
     if (outcome === 'stay-signed-in') {
-      await page.getByRole('button', { name: 'No', exact: true }).click();
+      await locators.staySignedInNo.click();
       await heading.waitFor({ state: 'visible', timeout: 300_000 });
     }
     console.log('Dynamics sign-in completed.');
@@ -62,26 +65,27 @@ async function login() {
       '&viewid=6430fed8-44ee-4ea5-8f77-60dbe293fd70&viewType=1039';
     await page.goto(npeUrl);
     console.log('NPE page opened.');
-    await page.getByRole('heading', { name: 'Active Non-Productive Event' }).waitFor({
+    await npeLocators(page).heading.waitFor({
       timeout: 60_000,
     });
-    await page.getByRole('menuitem', { name: 'Create NPE', exact: true }).click();
+    await locators.createNpe.click();
     authStage = 'completing the separate Power Apps component sign-in';
-    const signIn = page.getByRole('button', { name: /^sign in$/i });
+    const signIn = locators.componentSignIn;
     await page.waitForFunction(
-      () => document.querySelectorAll('button[aria-label="Event Type"]').length > 1 ||
-        [...document.querySelectorAll('button')].some(
-          (button) => /^sign in$/i.test((button.innerText || '').trim()),
+      (selectors) => document.querySelectorAll(selectors.eventTypeButtons).length > 1 ||
+        [...document.querySelectorAll(selectors.buttons)].some(
+          (button) => new RegExp(selectors.signInTextPattern, 'i')
+            .test((button.innerText || '').trim()),
         ),
-      undefined,
+      npeComponentSelectors,
       { timeout: 30_000 },
     );
     if (await signIn.isVisible()) {
       console.log('Complete the NPE Power Apps component sign-in and MFA in the browser (up to 5 minutes).');
       await signIn.click();
       await page.waitForFunction(
-        () => document.querySelectorAll('button[aria-label="Event Type"]').length > 1,
-        undefined,
+        (selectors) => document.querySelectorAll(selectors.eventTypeButtons).length > 1,
+        npeComponentSelectors,
         { timeout: 300_000 },
       );
     }

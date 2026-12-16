@@ -1,25 +1,14 @@
 import { expect, test } from '@playwright/test';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { readClosePosts } from '../helpers/read-close-post';
 
-declare const Xrm: {
-  WebApi: {
-    retrieveMultipleRecords: (
-      entityLogicalName: string,
-      options: string,
-    ) => Promise<{ entities: Array<Record<string, string>> }>;
-  };
-};
-
-const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const storageState = (globalThis as typeof globalThis & {
   process?: { env?: Record<string, string | undefined> };
 }).process?.env?.DYNAMICS_STORAGE_STATE ||
-  path.resolve(testDirectory, '..', 'playwright', '.auth', 'dynamics.json');
+  path.resolve(__dirname, '..', 'playwright', '.auth', 'dynamics.json');
 const mobileAppUrl = 'https://fieldopsfit03.crm11.dynamics.com/main.aspx?' +
   'appid=5165579a-f590-ed11-aad1-00224842549b';
-const workbookPath = path.resolve(testDirectory, 'TestData', 'engineer-shifts.xlsx');
+const workbookPath = path.resolve(__dirname, 'TestData', 'engineer-shifts.xlsx');
 
 test.describe('Close Post', () => {
   test.use({ storageState });
@@ -29,15 +18,15 @@ test.describe('Close Post', () => {
     const rows = await readClosePosts(workbookPath);
     test.setTimeout(120_000 * rows.length);
 
+    await page.goto(mobileAppUrl);
+    await page.waitForFunction(
+      () => typeof Xrm !== 'undefined' && Boolean(Xrm.WebApi),
+      null,
+      { timeout: 60_000 },
+    );
+
     for (const row of rows) {
       await test.step(`Excel row ${row.rowNumber}: ${row.customerAccount}`, async () => {
-        await page.goto(mobileAppUrl);
-        await page.waitForFunction(
-          () => typeof Xrm !== 'undefined' && Boolean(Xrm.WebApi),
-          null,
-          { timeout: 60_000 },
-        );
-
         const result = await page.evaluate(async (requested) => {
           const escape = (value: string) => value.replace(/'/g, "''");
           const today = new Date().toISOString().slice(0, 10);

@@ -1,4 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+
+const reportRunId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}`;
+const reportsDirectory = process.env.PLAYWRIGHT_REPORTS_DIR || 'playwright-report';
 
 /**
  * Read environment variables from file.
@@ -22,7 +27,7 @@ export default defineConfig({
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
+  reporter: [['html', { outputFolder: path.resolve(__dirname, reportsDirectory, reportRunId) }]],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('')`. */

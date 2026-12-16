@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { engineerShiftLocators } from '../helpers/locators';
 import { readShifts } from '../helpers/read-shifts';
 
 const storageState = process.env.DYNAMICS_STORAGE_STATE ||
@@ -22,22 +23,22 @@ test.describe('Engineer shift', () => {
 
   test('ensures shifts from Excel exist', async ({ page }) => {
     page.setDefaultTimeout(30_000);
+    const locators = engineerShiftLocators(page);
     const shifts = await readShifts(
       path.resolve(__dirname, 'TestData', 'engineer-shifts.xlsx'),
     );
     test.setTimeout(180_000 * shifts.length);
+
+    await page.goto(listUrl);
+    await expect(locators.heading).toBeVisible({
+      timeout: 60_000,
+    });
 
     for (const [index, shift] of shifts.entries()) {
       await test.step(
         `Excel row ${index + 2}: ${shift.bookableResource} (${shift.payrollNumber}), ` +
         `${shift.shiftType}, ${shift.date} ${shift.startTime}-${shift.endTime}`,
         async () => {
-          await page.goto(listUrl);
-      
-          await expect(page.getByRole('heading', { name: 'Active Engineer Shifts' })).toBeVisible({
-            timeout: 60_000,
-          });
-
           const existing = await page.evaluate(async (requested) => {
             const resources = await Xrm.WebApi.retrieveMultipleRecords(
               'bookableresource',
@@ -87,44 +88,32 @@ test.describe('Engineer shift', () => {
             return;
           }
 
-          const search = page.getByRole('main').getByRole('searchbox');
+          const search = locators.search;
           await search.fill(shift.bookableResource);
           await search.press('Enter');
 
-          const newShift = page.getByRole('menuitem', {
-            name: 'New Create a new Engineer Shift record.', exact: true,
-          });
+          const newShift = locators.newShift;
           if (!await newShift.isVisible()) {
-            await page.getByRole('menuitem', {
-              name: 'More commands for Engineer Shift', exact: true,
-            }).click();
+            await locators.moreCommands.click();
           }
           await newShift.click();
       
-          const shiftType = page.getByRole('combobox', {
-            name: 'Shift Type, Lookup', exact: true,
-          });
+          const shiftType = locators.shiftType;
           await shiftType.fill(shift.shiftType);
-          await page.getByRole('treeitem', { name: `${shift.shiftType}, Yes`, exact: true }).click();
+          await locators.shiftTypeOption(shift.shiftType).click();
       
-          const startTime = page.getByRole('combobox', { name: 'Start Time', exact: true });
+          const startTime = locators.startTime;
           await startTime.fill(shift.startTime);
           await startTime.press('Tab');
       
-          const resource = page.getByRole('combobox', {
-            name: 'Bookable Resource, Lookup', exact: true,
-          });
+          const resource = locators.resource;
           await resource.click();
           await resource.fill(shift.bookableResource);
           await expect(resource).toHaveValue(shift.bookableResource);
-          await page.getByRole('button', {
-            name: 'Search records for Bookable Resource, Lookup field', exact: true,
-          }).click();
-          await page.getByRole('treeitem', {
-            name: `${shift.bookableResource}, ${shift.payrollNumber}`, exact: true,
-          }).click();
+          await locators.searchResources.click();
+          await locators.resourceOption(shift.bookableResource, shift.payrollNumber).click();
       
-          const date = page.getByRole('combobox', { name: 'Date', exact: true });
+          const date = locators.date;
           for (let attempt = 0; attempt < 2; attempt++) {
             await date.click();
             await date.press(process.platform === 'win32' ? 'Control+A' : 'Meta+A');
@@ -134,12 +123,10 @@ test.describe('Engineer shift', () => {
           }
           await expect(date, `Date field must retain ${shift.date}`).toHaveValue(shift.date);
       
-          const endTime = page.getByRole('combobox', { name: 'End Time', exact: true });
+          const endTime = locators.endTime;
           await endTime.fill(shift.endTime);
           await endTime.press('Tab');
-          await page.getByRole('menuitem', {
-            name: 'Save & Close Save and close this Engineer Shift.', exact: true,
-          }).click();
+          await locators.saveAndClose.click();
           await expect.poll(async () => page.evaluate(async (requested) => {
             const records = await Xrm.WebApi.retrieveMultipleRecords(
               'ukf_engineershift',
