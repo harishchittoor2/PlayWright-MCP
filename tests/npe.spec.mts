@@ -1,14 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
-import { npeLocators } from '../helpers/locators';
-import { readNpes, parseDate, type NpeData } from '../helpers/read-npes';
+import { fileURLToPath } from 'node:url';
+import { npeLocators } from '../helpers/locators.js';
+import { readNpes, parseDate, type NpeData } from '../helpers/read-npes.js';
 
+const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const storageState = process.env.DYNAMICS_STORAGE_STATE ||
-  path.resolve(__dirname, '..', 'playwright', '.auth', 'dynamics.json');
+  path.resolve(testDirectory, '..', 'playwright', '.auth', 'dynamics.json');
 const listUrl = 'https://fieldopsfit03.crm11.dynamics.com/main.aspx?' +
   'appid=8786cc33-065f-ea11-a811-000d3abaa548&pagetype=entitylist&etn=ukf_nonproductiveevents' +
   '&viewid=6430fed8-44ee-4ea5-8f77-60dbe293fd70&viewType=1039';
+const events = await readNpes(path.resolve(testDirectory, 'TestData', 'testdata.xlsx'));
 
+test.describe.configure({ mode: 'default' });
 test.use({ storageState });
 
 async function findEvents(page: Page, event: NpeData) {
@@ -67,46 +71,40 @@ async function createEvent(page: Page, event: NpeData) {
   });
 }
 
-test('ensures NPEs from Excel exist without duplicates', async ({ page }, testInfo) => {
-  page.setDefaultTimeout(60_000);
-  const events = await readNpes(path.resolve(__dirname, 'TestData', 'engineer-shifts.xlsx'));
-  test.setTimeout(240_000 * events.length);
-  await page.goto(listUrl);
-  await expect(npeLocators(page).heading).toBeVisible({
-    timeout: 60_000,
-  });
+for (const event of events) {
+  test(`ensures NPE from Excel row ${event.rowNumber} exists without duplicates`, async ({ page }, testInfo) => {
+    page.setDefaultTimeout(60_000);
+    test.setTimeout(240_000);
+    await page.goto(listUrl);
+    await expect(npeLocators(page).heading).toBeVisible({ timeout: 60_000 });
 
-  for (const event of events) {
-    await test.step(`Excel row ${event.rowNumber}: ${event.bookableResource}, ${event.eventType}, ` +
-      `${event.validFrom} ${event.startTime} to ${event.validTo} ${event.endTime}`, async () => {
-      let candidates = await findEvents(page, event);
-      const count = candidates.length;
-      expect(count, 'Duplicate NPEs found; no record will be created or modified').toBeLessThan(2);
-      let outcome = 'Existing event verified';
-      if (count === 0) {
-        await createEvent(page, event);
-        outcome = 'Created and verified';
-        await expect.poll(
-          () => findEvents(page, event),
-          { message: `Expected created NPE for ${event.bookableResource}`, timeout: 60_000 },
-        ).toHaveLength(1);
-        candidates = await findEvents(page, event);
-      }
-      const datePrefix = (value: string) => {
-        const date = parseDate(value);
-        return date.toISOString().slice(0, 10);
-      };
-      const matching = candidates.filter((candidate) =>
-        candidate.ukf_validfrom === `${datePrefix(event.validFrom)}T${event.startTime}:00Z` &&
-        candidate.ukf_validto === `${datePrefix(event.validTo)}T${event.endTime}:00Z` &&
-        candidate.ukf_eventreason === event.eventReason,
-      );
-      expect(matching, 'Expected exactly one NPE matching all seven Excel values')
-        .toHaveLength(1);
-      await testInfo.attach(`NPE Excel row ${event.rowNumber}`, {
-        body: JSON.stringify({ ...event, outcome }, null, 2), contentType: 'application/json',
-      });
-      console.log(`NPE Excel row ${event.rowNumber}: ${outcome}`);
+    let candidates = await findEvents(page, event);
+    const count = candidates.length;
+    expect(count, 'Duplicate NPEs found; no record will be created or modified').toBeLessThan(2);
+    let outcome = 'Existing event verified';
+    if (count === 0) {
+      await createEvent(page, event);
+      outcome = 'Created and verified';
+      await expect.poll(
+        () => findEvents(page, event),
+        { message: `Expected created NPE for ${event.bookableResource}`, timeout: 60_000 },
+      ).toHaveLength(1);
+      candidates = await findEvents(page, event);
+    }
+    const datePrefix = (value: string) => {
+      const date = parseDate(value);
+      return date.toISOString().slice(0, 10);
+    };
+    const matching = candidates.filter((candidate) =>
+      candidate.ukf_validfrom === `${datePrefix(event.validFrom)}T${event.startTime}:00Z` &&
+      candidate.ukf_validto === `${datePrefix(event.validTo)}T${event.endTime}:00Z` &&
+      candidate.ukf_eventreason === event.eventReason,
+    );
+    expect(matching, 'Expected exactly one NPE matching all seven Excel values')
+      .toHaveLength(1);
+    await testInfo.attach(`NPE Excel row ${event.rowNumber}`, {
+      body: JSON.stringify({ ...event, outcome }, null, 2), contentType: 'application/json',
     });
-  }
-});
+    console.log(`NPE Excel row ${event.rowNumber}: ${outcome}`);
+  });
+}

@@ -7,6 +7,7 @@
     "credentials": "powershell.exe -NoProfile -File scripts\\credentials.ps1",
     "auth": "node scripts\\login.cjs",
     "test": "playwright test --project=chromium",
+    "test:unit": "node --require tsx/cjs --test unit-tests\\read-shifts.test.cjs",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],

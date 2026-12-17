@@ -1,6 +1,8 @@
 import ExcelJS from 'exceljs';
+import { isValidTime, parseDate } from './date-time';
 
 export interface ShiftData {
+  rowNumber: number;
   shiftType: string;
   bookableResource: string;
   payrollNumber: string;
@@ -69,10 +71,17 @@ export async function readShifts(filePath: string): Promise<ShiftData[]> {
           `Excel row ${rowNumber}: "${header}" must contain a text value.`,
         );
       }
-      return cell.value.trim();
+      const text = cell.value.trim();
+      if (header === 'Date') {
+        parseDate(text, `Excel row ${rowNumber}: "Date"`);
+      } else if ((header === 'StartTime' || header === 'EndTime') && !isValidTime(text)) {
+        throw new Error(`Excel row ${rowNumber}: "${header}" must be a time in HH:mm format.`);
+      }
+      return text;
     });
 
     shifts.push({
+      rowNumber,
       shiftType: values[0],
       bookableResource: values[1],
       payrollNumber: values[2],

@@ -29,7 +29,7 @@ steps:
   - script: npx playwright install chromium
     displayName: Install Chromium
 
-  - script: npx playwright test engineer-shift.spec.ts npe.spec.ts --project=chromium
+  - script: npx playwright test engineer-shift.spec.mts npe.spec.mts close-post.spec.mts --project=chromium
     env:
       CI: 'true'
       DYNAMICS_STORAGE_STATE: $(dynamicsStorageState)

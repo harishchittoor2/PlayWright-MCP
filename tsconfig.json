@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["helpers/**/*.ts", "tests/**/*.ts", "playwright.config.ts"]
+  "include": ["helpers/**/*.ts", "tests/**/*.ts", "tests/**/*.mts", "playwright.config.ts"]
 }

@@ -1,4 +1,7 @@
 import ExcelJS from 'exceljs';
+import { isValidTime, parseDate } from './date-time';
+
+export { parseDate };
 
 export interface NpeData {
   rowNumber: number;
@@ -9,17 +12,6 @@ export interface NpeData {
   startTime: string;
   endTime: string;
   eventReason: string;
-}
-
-export function parseDate(value: string): Date {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
-  if (!match) throw new Error(`Invalid date "${value}"; expected dd/MM/yyyy.`);
-  const date = new Date(Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1])));
-  if (date.getUTCFullYear() !== Number(match[3]) ||
-      date.getUTCMonth() !== Number(match[2]) - 1 || date.getUTCDate() !== Number(match[1])) {
-    throw new Error(`Invalid calendar date "${value}".`);
-  }
-  return date;
 }
 
 export async function readNpes(filePath: string): Promise<NpeData[]> {
@@ -73,7 +65,7 @@ export async function readNpes(filePath: string): Promise<NpeData[]> {
       endTime: values[5], eventReason: values[6],
     };
     for (const time of [event.startTime, event.endTime]) {
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+      if (!isValidTime(time)) {
         throw new Error(`NPE row ${rowNumber}: invalid HH:mm time "${time}".`);
       }
     }

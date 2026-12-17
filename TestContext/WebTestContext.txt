@@ -14,25 +14,25 @@ Local authentication (Windows):
 5. If the session expires, run npm run auth again. If the password changes, run npm run credentials first.
 Both credential and session files are excluded by .gitignore. Session cookies are NOT encrypted and must be protected like passwords. Do not share either file or commit them. Do not run credentials.ps1 -Mode Read manually; its output is intended only for the login process.
 Excel shift data:
-The engineer-shift spec reads tests\TestData\engineer-shifts.xlsx using helpers\read-shifts.ts.
+The engineer-shift spec reads tests\TestData\testdata.xlsx using helpers\read-shifts.ts.
 Use the Shifts worksheet with text columns ShiftType, BookableResource, PayrollNumber, Date, StartTime, EndTime (in that order).
 Use dd/MM/yyyy dates and HH:mm times for text cells. Native Excel date serials, numeric time fractions, and numeric payroll numbers are also accepted. Use text for payroll numbers with leading zeros.
-Each data row runs as a named test step, sequentially in one Chromium test when using npm test.
+Each data row runs as a separate named test, sequentially within its workflow when using npm test.
 All six Excel values drive form entry and assertions. Matching shifts are reused; a shift of the same type/resource/date with different times fails verification rather than creating a duplicate.
 
 Excel NPE data:
-The NPE spec reads the NPE worksheet in tests\TestData\engineer-shifts.xlsx using helpers\read-npes.ts.
+The NPE spec reads the NPE worksheet in tests\TestData\testdata.xlsx using helpers\read-npes.ts.
 Headers: EventType, BookableResource, ValidFrom, ValidTo, StartTime, EndTime, EventReason.
 Dates use dd/MM/yyyy; times use HH:mm. Native Excel dates and time fractions are supported.
-Run npx playwright test npe.spec.ts --project=chromium to run only the NPE workflow.
+Run npx playwright test npe.spec.mts --project=chromium to run only the NPE workflow.
 The custom Create NPE page uses calendar date pickers, four hour/minute selectors, and Continue to submit.
 If Valid To is disabled by the event type, its auto-populated date must match Excel.
 Duplicate checks use the Active Non-Productive Event view and its generated resource-type-start-date name.
 Existing same-resource/type/date events with different times or reasons fail rather than being modified or duplicated.
 Lookup ambiguity, duplicates, and missing required fields fail explicitly. Complete component sign-in/MFA before retrying.
-Each Excel row is a named test step with an attached JSON result; keep credential and session files private.
+Each Excel row is a named test with an attached JSON result; keep credential and session files private.
 Excel Close Post data:
-The Close Post workflow reads the Close Post worksheet in tests\TestData\engineer-shifts.xlsx.
+The Close Post workflow reads the Close Post worksheet in tests\TestData\testdata.xlsx.
 Headers, in order: Customer Account, System Status, Scheduling Territory, Capacity Territory, Booking Status, Resource, Start Time, End Time, Did you work on the appliance?, Did you visually check / relight?, To Current Standards (Customer Advised)?, Is the appliance safe?.
 Use the worksheet values to identify the work order, set its territories and booking, and answer the listed appliance survey fields. Start Time and End Time are Excel time cells formatted as h:mm; use their displayed HH:mm values with the workflow's date, not the underlying Excel date.
 Process each data row as a separate close-post run, using its values rather than hard-coding the Excel-backed fields. Follow the scenario for required workflow fields not represented in this worksheet.
