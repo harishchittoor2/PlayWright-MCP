@@ -39,6 +39,36 @@ Set `PLAYWRIGHT_REPORTS_DIR` to change the reports directory. Reports can
 contain sensitive business data; restrict access and remove old reports
 according to your organization's policies.
 
+## Rebook work order
+
+Rebooking changes Dynamics records and is skipped unless explicitly enabled.
+Prepare a current authenticated session, coordinate with other users, and
+select an eligible work order for customer `Harish_customer` in
+`Open - Unscheduled` status. In the `Rebook` worksheet, provide exactly one
+data row under `Schedule for`, `Rebooked By`, `Reason`, and `Note`. The current
+test supports `Any Engineer`; `Specific Engineer` requires additional engineer
+data that is not present in the worksheet. `Rebooked By` may be `Centrica`,
+`Customer`, `Bring Forward`, or `Office`; the reason must be available in the
+dialog for that choice.
+
+Run deliberately in PowerShell, replacing the placeholder with the intended order number:
+
+```powershell
+$env:RUN_REBOOK_WO = '1'
+$env:REBOOK_WORK_ORDER = '<eligible-work-order-number>'
+npx playwright test rebook-WO.spec.mts --project=chromium
+Remove-Item Env:RUN_REBOOK_WO, Env:REBOOK_WORK_ORDER
+```
+
+The test selects a random available slot and submits once. Playwright retries and
+`--repeat-each` repetitions are disabled, including on CI, and only the Chromium
+project may run it. A failure can still mean that field changes were saved or an appointment was
+booked: inspect the work order, requirements, and report before any rerun. The
+test stops if promised dates need
+updating but are read-only, if the existing active requirement is ambiguous,
+or if required data or slots are unavailable. The regular CI pipeline does not
+run this test.
+
 ## Azure DevOps pipeline
 
 The pipeline in `azure-pipelines.yml` runs the engineer shift, NPE, and Close Post

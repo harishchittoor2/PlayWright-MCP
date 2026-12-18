@@ -55,3 +55,43 @@ export function npeLocators(page: Page) {
     heading: page.getByRole('heading', { name: 'Active Non-Productive Event' }),
   };
 }
+
+export function rebookLocators(page: Page) {
+  const dialog = page.frameLocator('iframe[src*="rebookslot.html"]');
+  return {
+    workOrderSearch: page.locator('input[aria-label="Work Order Filter by keyword"]'),
+    workOrderRow: (number: string) => page.locator('[role="row"]:visible').filter({
+      has: page.locator('[col-id="msdyn_name"] a[aria-label]').filter({ hasText: number }),
+    }),
+    promisedFrom: page.locator('input[aria-label="Time From Promised"]'),
+    promisedTo: page.locator('input[aria-label="Time To Promised"]'),
+    territorySelected: (field: string) =>
+      page.locator(`[data-id="${field}.fieldControl-LookupResultsDropdown_${field}_SelectedRecordList"]`),
+    territoryInput: (label: string) => page.locator(`input[aria-label="${label}, Lookup"]`),
+    territoryOption: (name: string) =>
+      page.locator(`[role="treeitem"][aria-label^="${name},"]`),
+    save: page.locator('button[role="menuitem"][aria-label^="Save (CTRL+S)"]'),
+    generalTab: page.locator('[role="tab"][aria-label="General"]'),
+    moreTabs: page.locator('[role="tab"][aria-label="More Tabs"]'),
+    requirementsTab: page.locator('[role="menuitem"][data-id="tablist-tab_12"]'),
+    openRequirementsTab: page.locator('[role="tab"][aria-label="Resource Requirements"]'),
+    requirementsRows: page.locator('[role="row"][row-id]:visible'),
+    requirementsMore: page.locator('button[aria-label="More commands for Resource Requirement"]'),
+    associatedRecords: page.locator('[role="menuitem"][aria-label="See the records associated with this view"]'),
+    associatedView: page.getByText('Resource Requirement Associated View', { exact: true }),
+    inactiveView: page.getByText('Inactive Resource Requirements', { exact: true }),
+    moreCommands: page.locator('button[aria-label="More commands for Work Order"]'),
+    rebook: page.locator('button[aria-label="Rebook"]'),
+    nextPage: dialog.getByRole('button', { name: 'Next Page', exact: true }),
+    anyEngineer: dialog.locator('#anyEngineerRadio'),
+    rebookedBy: (value: string) => dialog.locator(`input[name="inlineRadioOptions"][value="${value}"]`),
+    reason: dialog.locator('#RescheduleReason'),
+    note: dialog.locator('#Notes'),
+    dayFrom: dialog.locator('#DateFrom'),
+    search: dialog.locator('#search'),
+    slots: dialog.locator('#slotTable td[onclick*="SlotSelection"]'),
+    submit: dialog.locator('#submit'),
+    dialogBody: dialog.locator('body'),
+    close: dialog.locator('input[type="button"][value="Close"]'),
+  };
+}
